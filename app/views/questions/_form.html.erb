@@ -12,7 +12,7 @@
     <%= form.number_field :duration, min: 10, max: 100 %>
 
     <%= form.label :image %>
-    <% if question.image.representable? %>
+    <% if question.image.representable? && question.image.blob.persisted? %>
       <%= image_tag question.image.representation(resize_to_limit: [500, 500]), alt: "Question Image" %>
     <% end %>
     <%= form.file_field :image %>
