@@ -22,7 +22,7 @@ class GamePlayerAnswersController < ApplicationController
     if player_answer.save
       render json: { message: "Answer submitted successfully" }, status: :ok
     else
-      render json: { error: @player_answer.errors.full_messages }, status: :unprocessable_entity
+      render json: { error: player_answer.errors.full_messages }, status: :unprocessable_entity
     end
   end
 
