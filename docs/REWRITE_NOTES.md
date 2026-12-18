@@ -24,10 +24,16 @@ Collected while auditing and fixing the Rails app (Dec 2026). Short on purpose.
 - Game snapshots: a live game references the quiz's questions directly; editing the quiz during
   a game changes it (deletes are now blocked). Copy question/answer data into the game, or
   version quizzes.
-- **SQLite concurrency** (row locks are no-ops; writes are serialized by `IMMEDIATE`
-  transactions; separate SQLite files for queue/cable/cache) is tracked in issues.md and
-  **being assessed separately**. If the rewrite keeps SQLite (`ecto_sqlite3`), funnel game
-  writes through the game process.
+- **SQLite concurrency** was assessed in Dec 2026 (the owner's issues.md, written against
+  older code). Rails 8.1 already runs SQLite in WAL with `synchronous=normal`, `BEGIN IMMEDIATE`
+  write transactions and a GVL-releasing 5 s busy handler (`timeout`), so readers never wait
+  for writers and writers queue instead of failing. Measured with 40 players on one machine:
+  40 simultaneous answers all recorded, last one in ~100-150 ms (Ruby CPU, not lock waits);
+  scoring 40 players holds the write lock ~30 ms; a page render is ~4-5 ms, so the 40-player
+  refresh burst after each phase change is ~0.2 s of CPU. Solid Cable polls once per process
+  (10 queries/s), not per client. Not a problem at this scale; the real limits are the
+  timer-job thread ceiling (B11) and refresh fan-out (B13). If the rewrite keeps SQLite
+  (`ecto_sqlite3`), funnel game writes through the game process.
 
 ## Realtime and authorization
 
@@ -43,4 +49,5 @@ Collected while auditing and fixing the Rails app (Dec 2026). Short on purpose.
 - **B11**: thread-per-question ceiling and replay on worker restart (above).
 - **B13**: refresh-driven re-rendering cost (above); partially mitigated.
 - **B15**: `with_lock` is a no-op lock on SQLite; correctness relies on SQLite serializing
-  writes, conditional updates and unique indexes.
+  writes, conditional updates and unique indexes. `test/models/game_question_concurrency_test.rb`
+  races real connections to check that this holds.
