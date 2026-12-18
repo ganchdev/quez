@@ -10,7 +10,10 @@ class AuthController < ApplicationController
   before_action :redirect_if_authenticated, only: [:new, :callback]
 
   def callback
-    auth_data = provider_auth_data(request.env["omniauth.auth"]["info"])
+    auth_info = request.env["omniauth.auth"]&.[]("info")
+    return redirect_to(auth_path, alert: "Authentication failed. Please try again.") if auth_info.blank?
+
+    auth_data = provider_auth_data(auth_info)
 
     begin
       user = find_or_create_user(auth_data)
@@ -29,7 +32,7 @@ class AuthController < ApplicationController
   def destroy
     terminate_session
 
-    redirect_to auth_path, notice: "You have been logged out successfully."
+    redirect_to auth_path, notice: "You have been logged out successfully.", status: :see_other
   end
 
   private
