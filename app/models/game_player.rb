@@ -14,18 +14,22 @@
 #
 # Indexes
 #
-#  index_game_players_on_game_id  (game_id)
-#  index_game_players_on_user_id  (user_id)
+#  index_game_players_on_game_id              (game_id)
+#  index_game_players_on_game_id_and_user_id  (game_id,user_id) UNIQUE
+#  index_game_players_on_user_id              (user_id)
 #
 class GamePlayer < ApplicationRecord
 
   belongs_to :game
   belongs_to :user
-  has_many :player_answers
+  # A player who quits takes their answers along, so all_answered? only counts current players.
+  has_many :player_answers, dependent: :destroy
 
-  scope :by_points, -> { order(points: :desc) }
+  # id breaks ties so the scoreboard's top-3 and "the rest" queries never overlap.
+  scope :by_points, -> { order(points: :desc, id: :asc) }
 
   validates :points, numericality: { greater_than_or_equal_to: 0 }
+  validates :user_id, uniqueness: { scope: :game_id }
 
   # @param [GameQuestion]
   # @return [PlayerAnswer, nil]
