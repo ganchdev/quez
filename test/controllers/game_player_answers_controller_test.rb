@@ -17,6 +17,7 @@ class GamePlayerAnswersControllerTest < ActionDispatch::IntegrationTest
 
   test "should create player answer" do
     @game_question.update(started_at: 10.seconds.ago, current_phase: :answering)
+    @game.update!(current_question: @game_question)
 
     assert_difference("PlayerAnswer.count") do
       post player_answer_game_path(@game), params: {
@@ -110,8 +111,8 @@ class GamePlayerAnswersControllerTest < ActionDispatch::IntegrationTest
       assert_response :not_found
     end
 
-    # BUG: the only phase check is "not completed", so answers are accepted while the
-    # question is idle or still being read, and for questions that are not current yet.
+    # Was B7: answers were accepted while the question was idle or still being read, and for
+    # questions that were not current yet.
     test "rejects answers before the answering phase" do
       [:idle, :reading].each do |phase|
         @game_question.update_columns(current_phase: GameQuestion.current_phases[phase])
@@ -122,12 +123,20 @@ class GamePlayerAnswersControllerTest < ActionDispatch::IntegrationTest
       end
     end
 
-    # BUG: see above; a player can pre-answer any upcoming question of the game.
     test "rejects answers for a question that is not the current one" do
       start_answering(@game_question)
       upcoming = @game.game_questions.where.not(id: @game_question.id).first
 
       submit(right_answer(upcoming), game_question: upcoming)
+
+      assert_response :unprocessable_entity
+    end
+
+    test "rejects answers once the game ended" do
+      start_answering(@game_question)
+      @game.update!(ended_at: Time.current)
+
+      submit(right_answer(@game_question))
 
       assert_response :unprocessable_entity
     end
