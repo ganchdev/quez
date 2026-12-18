@@ -188,7 +188,7 @@ class GamesControllerTest < ActionDispatch::IntegrationTest
     first = @game.game_questions.order(:id).first
     @game.update!(current_question: first)
 
-    %i[reading answering].each do |phase|
+    [:reading, :answering].each do |phase|
       first.update_columns(current_phase: GameQuestion.current_phases[phase])
 
       assert_no_enqueued_jobs do
