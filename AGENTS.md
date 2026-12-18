@@ -44,7 +44,8 @@ Invariants (keep them):
   `require_host`.
 - SQLite: `with_lock` takes no row lock (`FOR UPDATE` is dropped), but Rails uses `IMMEDIATE`
   transactions, so write transactions are serialized. Rely on constraints and conditional
-  updates, not on row locks.
+  updates, not on row locks. WAL, `synchronous=normal` and the busy timeout are Rails defaults
+  (see `DEFAULT_PRAGMAS` in the adapter): don't add a pragma initializer.
 
 ## Tests
 
@@ -57,6 +58,10 @@ Invariants (keep them):
   stub with mocha (`stubs`, `expects`, `stub(...)`) only.
 - Job tests: `PlayGameQuestionJob.any_instance.stubs(:sleep)` (or `expects(:sleep).times(n)` to
   assert the countdown length); never really sleep.
+- Concurrency: `test/models/game_question_concurrency_test.rb` races real threads on separate
+  connections (`use_transactional_tests = false`; Rails reloads fixtures afterwards). Assert
+  outcomes only, never timings. Transactional tests share one connection across threads, so
+  they can't show a real race.
 - Turbo broadcasts: `require "turbo/broadcastable/test_helper"` and
   `include Turbo::Broadcastable::TestHelper`, then `assert_turbo_stream_broadcasts` /
   `capture_turbo_stream_broadcasts`.
@@ -76,6 +81,10 @@ Invariants (keep them):
 - The production image is built with `BUNDLE_WITHOUT=development:test`: runtime code must not
   depend on gems from those groups.
 
+- `database.yml` pool comes from `RAILS_MAX_THREADS` (default 5). A Solid Queue worker needs
+  threads + 2 connections (3 + 2 = 5): don't set `RAILS_MAX_THREADS` below 5 without raising
+  the pool. More concurrent games need more job threads (`JOB_CONCURRENCY` adds processes of 3
+  threads each), since each question holds one thread while it plays.
 - The git stash is shared between worktrees; don't use bare `git stash`/`git stash pop`.
 - `/:key` is a catch-all route at the end of `config/routes.rb`; unknown paths redirect home.
 - Deleting a quiz or question is blocked while a game using it is in progress (lobby games that
