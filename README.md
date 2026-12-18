@@ -3,7 +3,7 @@
 A quiz app
 
 ## Pre-requisites
-- Ruby 3.3.5
+- Ruby 3.4.13
 - bundler
 - imagemagick or libvips
 
