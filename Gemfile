@@ -5,7 +5,7 @@ git_source(:github) { |repo| "https://github.com/#{repo}.git" }
 
 gem "annotaterb"
 gem "dotenv-rails"
-gem "image_processing", "~> 1.2"
+gem "image_processing", "~> 2.3"
 gem "importmap-rails"
 gem "omniauth"
 gem "omniauth-github", "~> 2.0.0"
