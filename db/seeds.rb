@@ -10,9 +10,11 @@
 #     MovieGenre.find_or_create_by!(name: genre_name)
 #   end
 
+# Never seed production: the code below wipes quizzes, questions and answers.
+# Return instead of exiting so `db:prepare` on a fresh volume (first boot) succeeds.
 if Rails.env.production?
-  warn "Production seeds not available"
-  exit 1
+  warn "Production seeds not available, skipping"
+  return
 end
 
 Quiz.destroy_all
