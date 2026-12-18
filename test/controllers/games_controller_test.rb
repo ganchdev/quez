@@ -104,7 +104,8 @@ class GamesControllerTest < ActionDispatch::IntegrationTest
     assert_select ".scoreboard li", count: 2
   end
 
-  # Regression. Before the fix: GamesController#show adds anyone who opens the link as a player, even after the game ended.
+  # Regression. Before the fix: GamesController#show added anyone who opened the link as a
+  # player, even after the game ended.
   test "joining an ended game does not add a player" do
     play_all_questions(@game)
     @game.update!(ended_at: Time.current)
