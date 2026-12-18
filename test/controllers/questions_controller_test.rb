@@ -66,4 +66,44 @@ class QuestionsControllerTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "moves a question and goes back to the page it came from" do
+    first = @quiz.questions.positioned.first
+    second = @quiz.questions.positioned.second
+
+    post position_quiz_question_url(@quiz, second), params: { direction: "up" },
+                                                    headers: { "HTTP_REFERER" => quiz_url(@quiz) }
+
+    assert_redirected_to quiz_url(@quiz)
+    assert_equal [second, first], @quiz.questions.positioned.first(2)
+  end
+
+  test "moving without a referer goes back to the quiz" do
+    post position_quiz_question_url(@quiz, @question), params: { direction: "down" }
+
+    assert_redirected_to quiz_path(@quiz)
+  end
+
+  test "an unknown move direction is rejected" do
+    post position_quiz_question_url(@quiz, @question), params: { direction: "sideways" }
+
+    assert_response :unprocessable_entity
+  end
+
+  test "a question used by a game in progress cannot be destroyed" do
+    quiz = build_quiz(host: @user)
+    question = quiz.questions.first
+    game = quiz.games.create!(host: @user)
+
+    assert_no_difference("Question.count") do
+      delete quiz_question_url(quiz, question)
+    end
+    assert_redirected_to quiz_question_path(quiz, question)
+    assert_match "game in progress", flash[:alert]
+
+    game.update!(ended_at: Time.current)
+    assert_difference("Question.count", -1) do
+      delete quiz_question_url(quiz, question)
+    end
+  end
+
 end

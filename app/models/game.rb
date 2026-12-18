@@ -37,22 +37,37 @@ class Game < ApplicationRecord
   def current_question_position
     return nil unless current_question
 
-    @current_question_position ||= game_questions.order(:id).pluck(:id).index(current_question.id) + 1
+    game_questions.where(id: ..current_question_id).count
   end
 
-  def next_question!
-    return unless game_questions.any?
+  def ended?
+    ended_at.present?
+  end
 
-    if current_question.nil?
-      update(current_question: game_questions.order(:id).first)
-    else
-      next_question = game_questions.where("id > ?", current_question&.id).order(:id).first
-      if next_question
-        update(current_question: next_question)
-      else
-        update(ended_at: Time.current)
-      end
-    end
+  # The host may move on before the first question and after a question completed, never
+  # while one is being played and never after the game ended.
+  def ready_for_next_question?
+    !ended? && (current_question.nil? || current_question.completed?)
+  end
+
+  # Moves to the next question, or ends the game after the last one. The update only applies
+  # if the game is still on the question this instance saw (compare-and-set), so concurrent
+  # requests advance it once.
+  #
+  # @return [GameQuestion, nil] the new current question; nil if the game ended or another
+  #   request advanced it first
+  def next_question!
+    return if ended?
+
+    upcoming = game_questions.order(:id)
+    upcoming = upcoming.where("id > ?", current_question_id) if current_question_id
+    next_game_question = upcoming.first
+    changes = next_game_question ? { current_question_id: next_game_question.id } : { ended_at: Time.current }
+
+    claimed = Game.where(id: id, current_question_id: current_question_id, ended_at: nil)
+                  .update_all(changes.merge(updated_at: Time.current))
+    reload
+    next_game_question if claimed == 1
   end
 
   private

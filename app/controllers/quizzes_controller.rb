@@ -44,8 +44,11 @@ class QuizzesController < ApplicationController
 
   # DELETE /quizzes/1
   def destroy
-    @quiz.destroy!
-    redirect_to quizzes_path, notice: "Quiz was successfully destroyed.", status: :see_other
+    if @quiz.destroy
+      redirect_to quizzes_path, notice: "Quiz was successfully destroyed.", status: :see_other
+    else
+      redirect_to @quiz, alert: @quiz.errors.full_messages.to_sentence, status: :see_other
+    end
   end
 
   # POST /quizzes/1/play
@@ -61,7 +64,7 @@ class QuizzesController < ApplicationController
   private
 
   def set_quiz
-    @quiz = Quiz.find(params.expect(:id))
+    @quiz = current_user.quizzes.find(params.expect(:id))
   end
 
   def quiz_params

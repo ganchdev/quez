@@ -19,9 +19,10 @@
 #
 # Indexes
 #
-#  index_player_answers_on_answer_id         (answer_id)
-#  index_player_answers_on_game_player_id    (game_player_id)
-#  index_player_answers_on_game_question_id  (game_question_id)
+#  index_player_answers_on_answer_id                            (answer_id)
+#  index_player_answers_on_game_player_id                       (game_player_id)
+#  index_player_answers_on_game_player_id_and_game_question_id  (game_player_id,game_question_id) UNIQUE
+#  index_player_answers_on_game_question_id                     (game_question_id)
 #
 one:
   answer: one

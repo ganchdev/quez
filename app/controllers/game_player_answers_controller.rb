@@ -9,17 +9,9 @@ class GamePlayerAnswersController < ApplicationController
 
   # POST /games/:id/player_answer
   def create
-    time_at_answer = Time.current
-    time_taken = @game_question.started_at.present? ? (time_at_answer - @game_question.started_at).round : nil
+    player_answer = @game_question.record_answer(@game_player, @answer)
 
-    player_answer = PlayerAnswer.find_or_initialize_by(
-      game_player: @game_player,
-      game_question: @game_question
-    )
-
-    player_answer.assign_attributes(answer: @answer, correct: @answer.correct, time_taken: time_taken)
-
-    if player_answer.save
+    if player_answer.errors.empty?
       render json: { message: "Answer submitted successfully" }, status: :ok
     else
       render json: { error: player_answer.errors.full_messages }, status: :unprocessable_entity

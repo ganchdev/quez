@@ -31,7 +31,7 @@ class Answer < ApplicationRecord
   validates :text, presence: true
   validates :correct, inclusion: [true, false]
 
-  validate :answer_limit
+  validate :answer_limit, on: :create
 
   private
 
