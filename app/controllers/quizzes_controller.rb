@@ -61,7 +61,7 @@ class QuizzesController < ApplicationController
   private
 
   def set_quiz
-    @quiz = Quiz.find(params.expect(:id))
+    @quiz = current_user.quizzes.find(params.expect(:id))
   end
 
   def quiz_params
