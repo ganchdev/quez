@@ -73,7 +73,8 @@ class GameQuestion < ApplicationRecord
         lock!
         player_answer = player_answers.find_or_initialize_by(game_player: game_player)
         if open_for_answers?
-          player_answer.update(answer: answer, correct: answer.correct, time_taken: started_at && (at - started_at).round)
+          player_answer.update(answer: answer, correct: answer.correct,
+                               time_taken: started_at && (at - started_at).round)
         else
           player_answer.errors.add(:base, "This question is not open for answers")
         end
