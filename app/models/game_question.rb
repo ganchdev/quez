@@ -59,7 +59,38 @@ class GameQuestion < ApplicationRecord
     end
   end
 
+  # Records or changes +game_player+'s answer. Accepted only while this is the game's current
+  # question, it is being answered and the game has not ended. The checks run on fresh data
+  # inside a transaction that locks this row (FOR UPDATE on Postgres; SQLite serializes write
+  # transactions), so an answer cannot slip in after advance_phase! completed and scored it.
+  #
+  # @return [PlayerAnswer] with errors if the answer was rejected
+  def record_answer(game_player, answer, at: Time.current)
+    attempts = 0
+    begin
+      attempts += 1
+      transaction(requires_new: true) do
+        lock!
+        player_answer = player_answers.find_or_initialize_by(game_player: game_player)
+        if open_for_answers?
+          player_answer.update(answer: answer, correct: answer.correct, time_taken: started_at && (at - started_at).round)
+        else
+          player_answer.errors.add(:base, "This question is not open for answers")
+        end
+        player_answer
+      end
+    rescue ActiveRecord::RecordNotUnique
+      # A concurrent first answer from the same player won the insert: update that one instead.
+      retry if attempts < 2
+      raise
+    end
+  end
+
   private
+
+  def open_for_answers?
+    answering? && game.current_question_id == id && !game.ended?
+  end
 
   def reward_players
     game.game_players.find_each do |player|
