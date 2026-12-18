@@ -125,6 +125,7 @@ Metrics/BlockLength:
     - "db/migrate/**/*.rb"
     - "lib/tasks/auto_annotate_models.rake"
     - "config/routes.rb"
+    - "config/environments/*.rb"
     - "lib/tasks/*.rake"
 
 # Slightly increase tyhe default method length to be a bit more forgiving
