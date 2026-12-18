@@ -49,4 +49,21 @@ class QuestionsControllerTest < ActionDispatch::IntegrationTest
     assert_redirected_to quiz_path(@quiz)
   end
 
+  test "position redirects back to the referring page" do
+    referer = quiz_url(@quiz)
+
+    post position_quiz_question_url(@quiz, @question), params: { direction: "up" },
+                                                       headers: { "HTTP_REFERER" => referer }
+
+    assert_redirected_to referer
+  end
+
+  test "button_to hidden fields do not set autocomplete" do
+    get quiz_question_url(@quiz, @question)
+
+    assert_select "form input[type=hidden][name=_method]" do |inputs|
+      inputs.each { |input| assert_nil input["autocomplete"] }
+    end
+  end
+
 end
