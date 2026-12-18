@@ -3,22 +3,27 @@
 Rails quiz app in **maintenance mode**: a Phoenix/Elixir rewrite is planned (see
 `docs/REWRITE_NOTES.md`). Keep changes to bug fixes; no new features.
 
+## Stack
+
+Ruby 3.4 (`.ruby-version`), Rails 8.1 (released gem, `config.load_defaults 8.1`), SQLite,
+Solid Queue/Cable/Cache, Hotwire with importmap, minitest 6 + mocha, RuboCop targeting Ruby 3.4.
+
 ## Setup
 
-- Ruby version comes from `.ruby-version` via mise. The harness shell PATH is fixed at session
-  start, so after `.ruby-version` changes plain `ruby`/`bundle` still point at the old Ruby:
-  use `mise exec -- <cmd>`.
-- Install gems without rewriting the lockfile: `BUNDLE_FROZEN=true bundle install`
-  (needed on a fresh Ruby install, e.g. when a git-pinned gem checkout is missing).
+- Ruby comes from `.ruby-version` via mise. The harness shell PATH is fixed at session start,
+  so plain `ruby`/`bundle` may point at another Ruby: prefix commands with `mise exec --`
+  (e.g. `mise exec -- bin/rails test`).
+- Install gems without rewriting the lockfile: `BUNDLE_FROZEN=true mise exec -- bundle install`
+  (needed on a fresh Ruby install).
 - `bin/setup --skip-server` prepares the databases. SQLite files live in `storage/`.
 
 ## Checks (all must be green)
 
 ```sh
-bin/rails db:test:prepare test   # minitest, parallel
-bin/rubocop
-bundle exec brakeman --no-pager  # bin/brakeman adds --ensure-latest, which fails whenever
-                                 # a newer brakeman is released, not because of the app
+mise exec -- bin/rails db:test:prepare test   # minitest, parallel
+mise exec -- bin/rubocop
+mise exec -- bin/brakeman --no-pager
+mise exec -- bin/importmap audit
 ```
 
 ## How the game works
@@ -48,6 +53,8 @@ Invariants (keep them):
   have hard-coded ids).
 - `set_current_user(user)` (`test/helpers/auth_helper.rb`) stubs authentication; call it again
   to switch users within a test.
+- minitest 6 dropped `Object#stub` and `Minitest::Mock` (moved to the `minitest-mock` gem):
+  stub with mocha (`stubs`, `expects`, `stub(...)`) only.
 - Job tests: `PlayGameQuestionJob.any_instance.stubs(:sleep)` (or `expects(:sleep).times(n)` to
   assert the countdown length); never really sleep.
 - Turbo broadcasts: `require "turbo/broadcastable/test_helper"` and
@@ -57,6 +64,17 @@ Invariants (keep them):
   errors raise.
 
 ## Gotchas
+
+- Migrations: running one triggers annotaterb, whose current version rewrites every model,
+  fixture and model-test header (adds `# Database name: primary`, reorders columns). Revert that
+  churn (`git checkout -- app test`) unless you mean to re-annotate in its own commit.
+- `db:schema:load` keeps existing `schema_migrations` rows, so a migration recorded as run before
+  the load is skipped by `db:migrate`. Check `db:migrate:status` when regenerating `schema.rb`.
+- `bin/rails app:update` overwrites app-specific config: never accept it wholesale.
+  `active_storage:update` copies migrations the schema already has; delete those.
+- Keep mini_magick >= 5.1: Rails 8.1.4.1 refuses to boot with older versions.
+- The production image is built with `BUNDLE_WITHOUT=development:test`: runtime code must not
+  depend on gems from those groups.
 
 - The git stash is shared between worktrees; don't use bare `git stash`/`git stash pop`.
 - `/:key` is a catch-all route at the end of `config/routes.rb`; unknown paths redirect home.
