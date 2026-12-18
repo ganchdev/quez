@@ -45,6 +45,8 @@ class QuizzesControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "should destroy quiz" do
+    @quiz.games.in_progress.update_all(ended_at: Time.current)
+
     assert_difference("Quiz.count", -1) do
       delete quiz_url(@quiz)
     end
@@ -100,6 +102,22 @@ class QuizzesControllerTest < ActionDispatch::IntegrationTest
       delete quiz_url(other_quiz)
     end
     assert_response :not_found
+  end
+
+  test "a quiz with a game in progress cannot be destroyed" do
+    quiz = build_quiz(host: @user)
+    game = quiz.games.create!(host: @user)
+
+    assert_no_difference(["Quiz.count", "Question.count"]) do
+      delete quiz_url(quiz)
+    end
+    assert_redirected_to quiz_url(quiz)
+    assert_match "game in progress", flash[:alert]
+
+    game.update!(ended_at: Time.current)
+    assert_difference("Quiz.count", -1) do
+      delete quiz_url(quiz)
+    end
   end
 
 end

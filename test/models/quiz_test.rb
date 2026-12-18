@@ -99,7 +99,7 @@ class QuizTest < ActiveSupport::TestCase
     question2.answers.create(text: "Answer 2", correct: false)  # No correct answer
 
     assert_not @quiz.playable?
-    assert_equal "Quiz is not playable because some quiestions don't have correct answers", @quiz.playable_error
+    assert_equal "Quiz is not playable because some questions don't have correct answers", @quiz.playable_error
   end
 
 end

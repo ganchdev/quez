@@ -16,6 +16,8 @@ module HasPosition
 
   extend ActiveSupport::Concern
 
+  DIRECTIONS = %w[up down].freeze
+
   included do
     before_save :set_to_last_position, if: -> { position.blank? }
   end
@@ -34,18 +36,16 @@ module HasPosition
     end
   end
 
+  # Swaps the record with its neighbour; unknown directions and records outside +relation+
+  # are ignored.
   def move_record!(relation, direction)
+    return unless DIRECTIONS.include?(direction.to_s)
+
     ids = relation.send(self.class.table_name).positioned.ids
     current_index = ids.index(id)
-    target_index = nil
+    return if current_index.nil?
 
-    case direction.to_sym
-    when :up
-      target_index = current_index - 1
-    when :down
-      target_index = current_index + 1
-    end
-
+    target_index = direction.to_s == "up" ? current_index - 1 : current_index + 1
     return if target_index.negative? || target_index >= ids.size
 
     ids[current_index], ids[target_index] = ids[target_index], ids[current_index]
