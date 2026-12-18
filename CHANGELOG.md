@@ -1,5 +1,19 @@
 # Changelog
 
+## [1.3.0](https://github.com/ganchdev/quez/compare/v1.2.0...v1.3.0) (2026-12-18)
+
+
+### Features
+
+* upgrade to Ruby 3.4 and Rails 8.1; fix gameplay scoring, race and authorization bugs ([#123](https://github.com/ganchdev/quez/issues/123)) ([bc227f2](https://github.com/ganchdev/quez/commit/bc227f231b0665c7e5d274cc3ab223f2f9d7338c))
+
+
+### Bug Fixes
+
+* avoid signed_id error on question form re-render ([536070b](https://github.com/ganchdev/quez/commit/536070ba6635777c4efa84a7056f54824fa1e82a))
+* bump image_processing to 2.3 for critical advisories ([#122](https://github.com/ganchdev/quez/issues/122)) ([d81ef5a](https://github.com/ganchdev/quez/commit/d81ef5a7b72ee6f5fc74af3bcab6e81873ede2cc))
+* game player reference ([bff3a39](https://github.com/ganchdev/quez/commit/bff3a391c25aa8d408ba2b915cc89ab9dec003ba))
+
 ## [1.2.0](https://github.com/ganchdev/quez/compare/v1.1.0...v1.2.0) (2025-12-01)
 
 
