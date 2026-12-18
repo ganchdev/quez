@@ -85,7 +85,7 @@ class PlayGameQuestionJobTest < ActiveJob::TestCase
     assert_equal(1, game_streams.count { |s| s["action"] == "refresh" })
   end
 
-  # BUG: the job has no state guard. GamesController#next_question re-enqueues it for the
+  # Regression. Before the fix: the job has no state guard. GamesController#next_question re-enqueues it for the
   # last question when the host clicks "To scoreboard", which replays a completed
   # question and awards its points a second time.
   test "does not replay or re-score a question that already completed" do
@@ -101,7 +101,7 @@ class PlayGameQuestionJobTest < ActiveJob::TestCase
     assert_predicate @game_question.reload, :completed?
   end
 
-  # BUG: two jobs for the same question (double "Start"/"Next" click, retry after a crash)
+  # Regression. Before the fix: two jobs for the same question (double "Start"/"Next" click, retry after a crash)
   # each walk the phases on their own in-memory copy and each run the scoring callback.
   test "a duplicate job holding a stale copy of the question does not score it again" do
     stale_copy = GameQuestion.find(@game_question.id)

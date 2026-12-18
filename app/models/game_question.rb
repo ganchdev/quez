@@ -25,8 +25,8 @@ class GameQuestion < ApplicationRecord
   belongs_to :question
   has_many :player_answers, dependent: :destroy
 
-  before_save :set_started_at_if_answering
-  before_save :reward_players_if_completed
+  # Phase order a question is played in; each step is taken once, by PlayGameQuestionJob.
+  PHASE_TRANSITIONS = { idle: :reading, reading: :answering, answering: :completed }.freeze
 
   def all_answered?
     player_answers.count == game.game_players.count
@@ -36,20 +36,33 @@ class GameQuestion < ApplicationRecord
     player_answers.group(:answer_id).count
   end
 
-  private
+  # Moves the question from +from+ to the next phase with a compare-and-set update, so a
+  # phase is entered (and the question scored) only once even if two jobs or requests race.
+  # Entering answering sets started_at; entering completed scores the players.
+  #
+  # @param [Symbol, String] from the phase the question is expected to be in
+  # @return [Boolean] false if the question was not in +from+ (someone else moved it)
+  def advance_phase!(from:)
+    to = PHASE_TRANSITIONS.fetch(from.to_sym)
+    now = Time.current
+    attributes = { current_phase: self.class.current_phases.fetch(to.to_s), updated_at: now }
+    attributes[:started_at] = now if to == :answering
 
-  def set_started_at_if_answering
-    return unless current_phase_changed?(from: :reading, to: :answering)
-    return unless started_at.nil?
+    transaction do
+      claimed = self.class.where(id: id, current_phase: self.class.current_phases.fetch(from.to_s))
+                    .update_all(attributes)
+      next false unless claimed == 1
 
-    self.started_at = Time.current
+      reload
+      reward_players if completed?
+      true
+    end
   end
 
-  def reward_players_if_completed
-    return unless current_phase_changed?(from: :answering, to: :completed)
+  private
 
-    all_players = game.game_players.includes(:player_answers)
-    all_players.find_each do |player|
+  def reward_players
+    game.game_players.find_each do |player|
       current_question_answer = player.player_answers.find_by(game_question_id: id)
       unless current_question_answer
         # player did not answer
@@ -62,8 +75,6 @@ class GameQuestion < ApplicationRecord
         player.update!(current_streak: 0)
       end
     end
-
-    true
   end
 
 end

@@ -61,56 +61,52 @@ class GameQuestionTest < ActiveSupport::TestCase
     assert_equal "idle", new_game_question.current_phase
   end
 
-  # Callbacks
-  test "does not change started_at when transitioning from answering to completed" do
-    original_time = 2.minutes.ago
-    @game_question.update!(current_phase: "answering", started_at: original_time)
-
-    @game_question.current_phase = "completed"
-    @game_question.save!
-
-    assert_equal original_time.to_i, @game_question.started_at.to_i
+  # Phase transitions (compare-and-set)
+  test "advance_phase! walks idle, reading, answering and completed" do
+    assert @game_question.advance_phase!(from: :idle)
+    assert_predicate @game_question, :reading?
+    assert @game_question.advance_phase!(from: :reading)
+    assert_predicate @game_question, :answering?
+    assert @game_question.advance_phase!(from: :answering)
+    assert_predicate @game_question.reload, :completed?
   end
 
-  test "does not set started_at when directly creating with answering phase" do
-    freeze_time do
-      Time.current
-      new_question = GameQuestion.create!(
-        game: games(:one),
-        question: questions(:one),
-        current_phase: "answering"
-      )
+  test "advance_phase! sets started_at when answering starts and keeps it when completing" do
+    @game_question.update!(current_phase: :reading)
 
-      assert_nil new_question.started_at
+    freeze_time do
+      @game_question.advance_phase!(from: :reading)
+      assert_equal Time.current, @game_question.started_at
+
+      travel 10.seconds
+      @game_question.advance_phase!(from: :answering)
+      assert_equal 10.seconds.ago, @game_question.reload.started_at
     end
   end
 
-  test "does not set started_at when updating other attributes while in answering phase" do
-    original_time = 2.minutes.ago
-    @game_question.update!(current_phase: "answering", started_at: original_time)
-
-    @game_question.updated_at = Time.current
-    @game_question.save!
-
-    assert_equal original_time.to_i, @game_question.started_at.to_i
-  end
-
-  test "preserves nil started_at when changing between non-answering phases" do
-    @game_question.update!(current_phase: "idle", started_at: nil)
-
-    @game_question.current_phase = "reading"
-    @game_question.save!
+  test "advance_phase! leaves started_at alone outside answering" do
+    @game_question.advance_phase!(from: :idle)
 
     assert_nil @game_question.started_at
   end
 
-  test "started_at is not set when changing to answering but validation fails" do
-    @game_question.game = nil
-    @game_question.current_phase = "answering"
+  test "advance_phase! does nothing when the question is not in the expected phase" do
+    @game_question.update!(current_phase: :answering)
 
-    assert_not @game_question.save
+    assert_not @game_question.advance_phase!(from: :idle)
+    assert_predicate @game_question.reload, :answering?
+  end
 
-    assert_nil @game_question.started_at
+  test "advance_phase! does nothing for a stale copy another process already moved" do
+    stale = GameQuestion.find(@game_question.id)
+    @game_question.advance_phase!(from: :idle)
+
+    assert_not stale.advance_phase!(from: :idle)
+    assert_predicate @game_question.reload, :reading?
+  end
+
+  test "advance_phase! has no phase after completed" do
+    assert_raises(KeyError) { @game_question.advance_phase!(from: :completed) }
   end
 
   # Methods
@@ -122,68 +118,23 @@ class GameQuestionTest < ActiveSupport::TestCase
     assert_equal 1, counts[player_answer.answer_id]
   end
 
-  test "sets started_at when changing to answering and it's nil" do
-    @game_question.reading!
-    assert_nil @game_question.started_at
+  test "completing awards points to correct answers and resets streaks for incorrect or no answers" do
+    @game_question.update!(current_phase: :answering)
 
-    @game_question.current_phase = "answering"
-    freeze_time do
-      now = Time.current
-      @game_question.save!
+    @player1 = game_players(:one)   # answered correctly (fixture player_answers(:one))
+    @player2 = game_players(:two)   # answered another question only
+    @player3 = game_players(:three) # did not answer
 
-      assert_equal now, @game_question.started_at
-    end
+    GamePlayer.any_instance.stubs(:streak_length).returns(4)
+
+    @game_question.advance_phase!(from: :answering)
+
+    assert_equal 4, @player1.reload.current_streak
+    assert_equal 0, @player2.reload.current_streak
+    assert_equal 0, @player3.reload.current_streak
   end
 
-  test "does not set started_at if already set" do
-    @game_question.update!(started_at: 2.minutes.ago, current_phase: "reading")
-
-    @game_question.current_phase = "answering"
-    @game_question.save!
-
-    # Should not overwrite started_at
-    assert_in_delta 2.minutes.ago.to_i, @game_question.started_at.to_i, 1
-  end
-
-  test "does not set started_at if phase is not changing to answering" do
-    @game_question.current_phase = "reading" # not transitioning to 'answering'
-    @game_question.save!
-
-    assert_nil @game_question.started_at
-  end
-
-  test "reward_players_if_completed awards points to correct answers and resets streaks for incorrect or no answers" do
-    @game_question.answering!
-    @game = @game_question.game
-    @question = @game_question.question
-
-    # Create players
-    @player1 = game_players(:one)
-    @player2 = game_players(:two)
-    @player3 = game_players(:three) # Player 3 does not answer
-
-    GamePlayer.any_instance.stubs(:streak_length).returns(4) # increase length by 1
-
-    # Transition the phase to completed
-    @game_question.current_phase = :completed
-    @game_question.save!
-
-    # Reload players to check updates
-    @player1.reload
-    @player2.reload
-    @player3.reload
-
-    # Assertions for player1 (correct answer)
-    assert_equal 4, @player1.current_streak # Streak remains unchanged
-
-    # Assertions for player2 (incorrect answer)
-    assert_equal 0, @player2.current_streak # Streak reset to 0
-
-    # Assertions for player3 (no answer)
-    assert_equal 0, @player3.current_streak # Streak reset to 0
-  end
-
-  # Scoring, end to end through the completed callback (no stubs)
+  # Scoring, end to end through the completed transition (no stubs)
 
   def answer_and_complete(game, game_question, answers)
     start_answering(game_question)
@@ -192,7 +143,7 @@ class GameQuestionTest < ActiveSupport::TestCase
         game_question: game_question, answer: answer, correct: answer.correct, time_taken: time_taken
       )
     end
-    game_question.completed!
+    game_question.advance_phase!(from: :answering)
   end
 
   test "completing a question scores question points plus speed bonus and resets streaks" do
@@ -251,7 +202,7 @@ class GameQuestionTest < ActiveSupport::TestCase
     assert game_question.all_answered?
   end
 
-  # BUG: all_answered? compares the number of answer rows with the number of players.
+  # Regression. Before the fix: all_answered? compares the number of answer rows with the number of players.
   # A player who answered and then quit leaves their answer behind (GamePlayer has no
   # dependent: on player_answers), so the count matches while someone is still thinking and
   # the job cuts the countdown to 5 seconds.

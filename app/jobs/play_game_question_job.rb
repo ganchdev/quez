@@ -4,18 +4,23 @@ class PlayGameQuestionJob < ApplicationJob
 
   queue_as :default
 
+  # Plays one question: reading countdown, answering countdown, then completion (scoring).
+  # Every phase change is a compare-and-set (GameQuestion#advance_phase!), so a duplicate or
+  # replayed job for a question that already started stops instead of playing it again.
   def perform(game_question)
-    Turbo::StreamsChannel.broadcast_refresh_to game_question.game
+    return unless game_question.advance_phase!(from: :idle)
 
-    game_question.reading!
+    Turbo::StreamsChannel.broadcast_refresh_to game_question.game
     Turbo::StreamsChannel.broadcast_refresh_to game_question
     broadcast_countdown_timer(game_question, 5)
 
-    game_question.answering!
+    return unless game_question.advance_phase!(from: :reading)
+
     Turbo::StreamsChannel.broadcast_refresh_to game_question
     broadcast_countdown_timer(game_question, game_question.question.duration)
 
-    game_question.completed!
+    return unless game_question.advance_phase!(from: :answering)
+
     Turbo::StreamsChannel.broadcast_refresh_to game_question
   end
 

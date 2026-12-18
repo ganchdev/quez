@@ -104,7 +104,7 @@ class GamesControllerTest < ActionDispatch::IntegrationTest
     assert_select ".scoreboard li", count: 2
   end
 
-  # BUG: GamesController#show adds anyone who opens the link as a player, even after the game ended.
+  # Regression. Before the fix: GamesController#show adds anyone who opens the link as a player, even after the game ended.
   test "joining an ended game does not add a player" do
     play_all_questions(@game)
     @game.update!(ended_at: Time.current)
@@ -115,7 +115,7 @@ class GamesControllerTest < ActionDispatch::IntegrationTest
     end
   end
 
-  # BUG: _scoreboard.html.erb calls `.time_taken` on the current question's answer of each
+  # Regression. Before the fix: _scoreboard.html.erb calls `.time_taken` on the current question's answer of each
   # top-3 player; a player without one (joined after the question completed, or after the
   # game ended) raises NoMethodError and breaks the end screen for everyone.
   test "end screen renders when a top-3 player has no answer for the last question" do
@@ -126,9 +126,11 @@ class GamesControllerTest < ActionDispatch::IntegrationTest
     get host_game_path(@game)
 
     assert_response :success
+    assert_select ".scoreboard li", count: 3
+    assert_select ".scoreboard-player-duration", count: 2 # the late joiner has no answer time
   end
 
-  # BUG (authorization): the invite key is the only secret, but /games/:id/host accepts
+  # Regression (authorization). Before the fix: the invite key is the only secret, but /games/:id/host accepts
   # any sequential game id and joins whoever opens it as a player.
   test "a non-host opening the host url by id is not joined to the game" do
     set_current_user(new_user)
@@ -136,6 +138,7 @@ class GamesControllerTest < ActionDispatch::IntegrationTest
     assert_no_difference("GamePlayer.count") do
       get host_game_path(@game)
     end
+    assert_redirected_to root_path
   end
 
   # --- start / next_question --------------------------------------------
@@ -175,13 +178,13 @@ class GamesControllerTest < ActionDispatch::IntegrationTest
     first.update!(current_phase: :completed)
 
     assert_enqueued_with(job: PlayGameQuestionJob, args: [second]) do
-      get next_question_game_path(@game)
+      post next_question_game_path(@game)
     end
 
     assert_equal second, @game.reload.current_question
   end
 
-  # BUG: next_question only refuses while the current question is idle. A double click on
+  # Regression. Before the fix: next_question only refuses while the current question is idle. A double click on
   # "Next" (or "Start") once the worker picked up the job skips a question and leaves two
   # jobs running.
   test "next_question does nothing while the current question is still being played" do
@@ -192,23 +195,52 @@ class GamesControllerTest < ActionDispatch::IntegrationTest
       first.update_columns(current_phase: GameQuestion.current_phases[phase])
 
       assert_no_enqueued_jobs do
-        get next_question_game_path(@game)
+        post next_question_game_path(@game)
       end
       assert_equal first, @game.reload.current_question, "skipped the question during #{phase}"
     end
   end
 
-  # BUG: on the last question "To scoreboard" calls next_question, which ends the game but
+  # Regression. Before the fix: on the last question "To scoreboard" calls next_question, which ends the game but
   # still enqueues PlayGameQuestionJob for the (completed) last question. The job replays it
   # and awards its points again (see PlayGameQuestionJobTest).
   test "ending the game from the last question does not replay it" do
     play_all_questions(@game)
 
     assert_no_enqueued_jobs do
-      get next_question_game_path(@game)
+      post next_question_game_path(@game)
     end
 
     assert_not_nil @game.reload.ended_at
+  end
+
+  test "ending the game refreshes everyone to the final scoreboard" do
+    play_all_questions(@game)
+
+    assert_turbo_stream_broadcasts(@game, count: 1) do
+      post next_question_game_path(@game)
+    end
+  end
+
+  test "next_question is refused once the game ended" do
+    play_all_questions(@game)
+    @game.update!(ended_at: Time.current)
+
+    assert_no_enqueued_jobs do
+      post next_question_game_path(@game)
+    end
+    assert_response :unprocessable_entity
+  end
+
+  test "host-only actions are forbidden for players" do
+    set_current_user(users(:two))
+
+    post start_game_path(@game)
+    assert_response :forbidden
+    post next_question_game_path(@game)
+    assert_response :forbidden
+    get load_scoreboard_game_path(@game)
+    assert_response :forbidden
   end
 
   # --- load_scoreboard ----------------------------------------------------
@@ -222,7 +254,7 @@ class GamesControllerTest < ActionDispatch::IntegrationTest
     assert_response :no_content
   end
 
-  # BUG (authorization): load_scoreboard has no host check, so any player can switch
+  # Regression (authorization). Before the fix: load_scoreboard has no host check, so any player can switch
   # everyone's screen to the scoreboard (and hide the answers) mid-question.
   test "a player cannot load the scoreboard" do
     play_all_questions(@game)
