@@ -24,8 +24,12 @@ class Question < ApplicationRecord
 
   position_scope :quiz
 
+  # Checked before the answers are destroyed: a live game would lose this question.
+  before_destroy :ensure_no_game_in_progress, prepend: true
+
   belongs_to :quiz
   has_many :answers, dependent: :destroy
+  has_many :game_questions
 
   has_one_attached :image
 
@@ -48,6 +52,13 @@ class Question < ApplicationRecord
   validate :image_size
 
   private
+
+  def ensure_no_game_in_progress
+    return unless game_questions.joins(:game).merge(Game.in_progress).exists?
+
+    errors.add(:base, "Question is used in a game in progress. Quit the game before deleting the question.")
+    throw :abort
+  end
 
   def image_size
     return unless image.attached? && image.blob.byte_size > 2.megabytes
