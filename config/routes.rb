@@ -33,7 +33,7 @@ Rails.application.routes.draw do
       get :host, to: "games#show"
       delete :quit
       post :start
-      get :next_question
+      post :next_question
       get :load_scoreboard
       post :player_answer, to: "game_player_answers#create"
     end
