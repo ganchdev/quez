@@ -76,7 +76,8 @@ class GameQuestion < ApplicationRecord
           player_answer.update(answer: answer, correct: answer.correct,
                                time_taken: started_at && (at - started_at).round)
         else
-          player_answer.errors.add(:base, "This question is not open for answers")
+          message = completed? ? PlayerAnswer::COMPLETED_ERROR : "This question is not open for answers"
+          player_answer.errors.add(:base, message)
         end
         player_answer
       end

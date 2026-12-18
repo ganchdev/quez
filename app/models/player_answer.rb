@@ -23,6 +23,7 @@
 class PlayerAnswer < ApplicationRecord
 
   NO_ANSWER_ID = -1
+  COMPLETED_ERROR = "cannot set or change answer after question completed"
 
   belongs_to :answer, optional: true
   belongs_to :game_player
@@ -38,7 +39,7 @@ class PlayerAnswer < ApplicationRecord
     # Ask the database: the loaded game question may be stale if the job completed it meanwhile.
     return unless GameQuestion.completed.exists?(id: game_question_id)
 
-    errors.add(:base, "cannot set or change answer after question completed")
+    errors.add(:base, COMPLETED_ERROR)
   end
 
 end
