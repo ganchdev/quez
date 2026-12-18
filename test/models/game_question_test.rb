@@ -183,4 +183,87 @@ class GameQuestionTest < ActiveSupport::TestCase
     assert_equal 0, @player3.current_streak # Streak reset to 0
   end
 
+  # Scoring, end to end through the completed callback (no stubs)
+
+  def answer_and_complete(game, game_question, answers)
+    start_answering(game_question)
+    answers.each do |user, (answer, time_taken)|
+      player_for(game, user).player_answers.create!(
+        game_question: game_question, answer: answer, correct: answer.correct, time_taken: time_taken
+      )
+    end
+    game_question.completed!
+  end
+
+  test "completing a question scores question points plus speed bonus and resets streaks" do
+    game = build_game(points: 4)
+    first = game.game_questions.order(:id).first
+
+    answer_and_complete(game, first, users(:two) => [right_answer(first), 5], users(:three) => [wrong_answer(first), 1])
+
+    two = player_for(game, users(:two))
+    three = player_for(game, users(:three))
+    assert_equal 5, two.points, "4 points + 1 speed bonus (answered in 4-6s)"
+    assert_equal 1, two.current_streak
+    assert_equal 0, three.points
+    assert_equal 0, three.current_streak
+  end
+
+  test "consecutive correct answers earn a streak bonus" do
+    game = build_game(points: 4, players: [users(:two)])
+    first, second = game.game_questions.order(:id).to_a
+
+    answer_and_complete(game, first, users(:two) => [right_answer(first), 20])
+    travel 1.second
+    answer_and_complete(game, second, users(:two) => [right_answer(second), 20])
+
+    player = player_for(game, users(:two))
+    # 4 for the first; 4 + streak bonus (4 * 2 * 0.25 = 2) for the second
+    assert_equal 10, player.points
+    assert_equal 2, player.current_streak
+  end
+
+  test "a missed question breaks the streak" do
+    game = build_game(points: 4, players: [users(:two), users(:three)])
+    first, second = game.game_questions.order(:id).to_a
+
+    answer_and_complete(game, first, users(:two) => [right_answer(first), 20])
+    travel 1.second
+    answer_and_complete(game, second, users(:three) => [right_answer(second), 20])
+
+    player = player_for(game, users(:two))
+    assert_equal 4, player.points
+    assert_equal 0, player.current_streak
+    assert_equal PlayerAnswer::NO_ANSWER_ID, player.find_answer_for(second).answer_id
+  end
+
+  test "all_answered? is true only once every player answered" do
+    game = build_game
+    game_question = game.game_questions.order(:id).first
+    start_answering(game_question)
+
+    player_for(game, users(:two)).player_answers.create!(game_question: game_question, answer: right_answer(game_question), correct: true)
+    assert_not game_question.all_answered?
+
+    player_for(game, users(:three)).player_answers.create!(game_question: game_question, answer: right_answer(game_question), correct: true)
+    assert game_question.all_answered?
+  end
+
+  # BUG: all_answered? compares the number of answer rows with the number of players.
+  # A player who answered and then quit leaves their answer behind (GamePlayer has no
+  # dependent: on player_answers), so the count matches while someone is still thinking and
+  # the job cuts the countdown to 5 seconds.
+  test "all_answered? ignores answers of players who quit" do
+    game = build_game(players: [users(:two), users(:three), users(:one)])
+    game_question = game.game_questions.order(:id).first
+    start_answering(game_question)
+
+    [users(:two), users(:three)].each do |user|
+      player_for(game, user).player_answers.create!(game_question: game_question, answer: right_answer(game_question), correct: true)
+    end
+    player_for(game, users(:three)).destroy! # quits after answering; users(:one) has not answered
+
+    assert_not game_question.all_answered?, "reported everyone answered while a player has not"
+  end
+
 end

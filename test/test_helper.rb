@@ -6,6 +6,7 @@ require "rails/test_help"
 require "minitest/autorun"
 require "mocha/minitest"
 require "helpers/auth_helper"
+require "helpers/game_flow_helper"
 
 module ActiveSupport
   class TestCase
@@ -18,6 +19,7 @@ module ActiveSupport
 
     # Add more helper methods to be used by all tests here...
     include AuthHelper
+    include GameFlowHelper
 
   end
 end
