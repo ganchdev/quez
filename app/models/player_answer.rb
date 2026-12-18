@@ -15,9 +15,10 @@
 #
 # Indexes
 #
-#  index_player_answers_on_answer_id         (answer_id)
-#  index_player_answers_on_game_player_id    (game_player_id)
-#  index_player_answers_on_game_question_id  (game_question_id)
+#  index_player_answers_on_answer_id                            (answer_id)
+#  index_player_answers_on_game_player_id                       (game_player_id)
+#  index_player_answers_on_game_player_id_and_game_question_id  (game_player_id,game_question_id) UNIQUE
+#  index_player_answers_on_game_question_id                     (game_question_id)
 #
 class PlayerAnswer < ApplicationRecord
 
@@ -27,12 +28,15 @@ class PlayerAnswer < ApplicationRecord
   belongs_to :game_player
   belongs_to :game_question
 
+  validates :game_question_id, uniqueness: { scope: :game_player_id, message: "has already been answered" }
   validate :not_created_or_updated_after_game_question_completed, on: [:create, :update]
 
   private
 
   def not_created_or_updated_after_game_question_completed
-    return if !game_question.completed? || answer_id == NO_ANSWER_ID
+    return if answer_id == NO_ANSWER_ID
+    # Ask the database: the loaded game question may be stale if the job completed it meanwhile.
+    return unless GameQuestion.completed.exists?(id: game_question_id)
 
     errors.add(:base, "cannot set or change answer after question completed")
   end

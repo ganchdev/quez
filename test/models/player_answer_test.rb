@@ -15,9 +15,10 @@
 #
 # Indexes
 #
-#  index_player_answers_on_answer_id         (answer_id)
-#  index_player_answers_on_game_player_id    (game_player_id)
-#  index_player_answers_on_game_question_id  (game_question_id)
+#  index_player_answers_on_answer_id                            (answer_id)
+#  index_player_answers_on_game_player_id                       (game_player_id)
+#  index_player_answers_on_game_player_id_and_game_question_id  (game_player_id,game_question_id) UNIQUE
+#  index_player_answers_on_game_question_id                     (game_question_id)
 #
 require "test_helper"
 
@@ -71,7 +72,7 @@ class PlayerAnswerTest < ActiveSupport::TestCase
     assert player_answer.valid?
   end
 
-  # BUG: no uniqueness validation or unique index on (game_player_id, game_question_id).
+  # Regression. Before the fix: no uniqueness validation or unique index on (game_player_id, game_question_id).
   # GamePlayerAnswersController uses find_or_initialize_by, so two concurrent submissions
   # (double click, two tabs) both insert. Duplicates break all_answered? and answers_count.
   test "a player can only have one answer per question" do
@@ -88,7 +89,7 @@ class PlayerAnswerTest < ActiveSupport::TestCase
     assert_not duplicate.valid?, "a second answer for the same player and question was accepted"
   end
 
-  # BUG (race): the "completed" check reads the in-memory game question the controller
+  # Regression (race). Before the fix: the "completed" check reads the in-memory game question the controller
   # loaded. If the job completes (and scores) the question between that load and the save,
   # the late answer is still saved: it is never scored, and the no-answer row the job just
   # created stays next to it.
