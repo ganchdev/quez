@@ -113,7 +113,7 @@ class GamePlayerAnswersControllerTest < ActionDispatch::IntegrationTest
     # BUG: the only phase check is "not completed", so answers are accepted while the
     # question is idle or still being read, and for questions that are not current yet.
     test "rejects answers before the answering phase" do
-      %i[idle reading].each do |phase|
+      [:idle, :reading].each do |phase|
         @game_question.update_columns(current_phase: GameQuestion.current_phases[phase])
 
         submit(right_answer(@game_question))

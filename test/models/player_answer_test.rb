@@ -82,7 +82,8 @@ class PlayerAnswerTest < ActiveSupport::TestCase
     player = player_for(game, users(:two))
     player.player_answers.create!(game_question: game_question, answer: right_answer(game_question), correct: true)
 
-    duplicate = player.player_answers.build(game_question: game_question, answer: wrong_answer(game_question), correct: false)
+    duplicate = player.player_answers.build(game_question: game_question, answer: wrong_answer(game_question),
+                                            correct: false)
 
     assert_not duplicate.valid?, "a second answer for the same player and question was accepted"
   end

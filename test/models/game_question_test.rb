@@ -242,10 +242,12 @@ class GameQuestionTest < ActiveSupport::TestCase
     game_question = game.game_questions.order(:id).first
     start_answering(game_question)
 
-    player_for(game, users(:two)).player_answers.create!(game_question: game_question, answer: right_answer(game_question), correct: true)
+    player_for(game, users(:two)).player_answers.create!(game_question: game_question,
+                                                         answer: right_answer(game_question), correct: true)
     assert_not game_question.all_answered?
 
-    player_for(game, users(:three)).player_answers.create!(game_question: game_question, answer: right_answer(game_question), correct: true)
+    player_for(game, users(:three)).player_answers.create!(game_question: game_question,
+                                                           answer: right_answer(game_question), correct: true)
     assert game_question.all_answered?
   end
 
@@ -259,7 +261,8 @@ class GameQuestionTest < ActiveSupport::TestCase
     start_answering(game_question)
 
     [users(:two), users(:three)].each do |user|
-      player_for(game, user).player_answers.create!(game_question: game_question, answer: right_answer(game_question), correct: true)
+      player_for(game, user).player_answers.create!(game_question: game_question, answer: right_answer(game_question),
+                                                    correct: true)
     end
     player_for(game, users(:three)).destroy! # quits after answering; users(:one) has not answered
 

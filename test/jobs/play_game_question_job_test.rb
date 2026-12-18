@@ -74,13 +74,15 @@ class PlayGameQuestionJobTest < ActiveJob::TestCase
       end
 
       refreshes = question_streams.count { |s| s["action"] == "refresh" }
-      timer_updates = question_streams.count { |s| s["action"] == "update" && s["target"] == "timer_game_question_#{@game_question.id}" }
+      timer_updates = question_streams.count do |s|
+        s["action"] == "update" && s["target"] == "timer_game_question_#{@game_question.id}"
+      end
 
       assert_equal 3, refreshes, "one refresh per phase change (reading, answering, completed)"
       assert_equal 10, timer_updates, "5 reading ticks + 5 answering ticks (everyone answered)"
     end
 
-    assert_equal 1, game_streams.count { |s| s["action"] == "refresh" }
+    assert_equal(1, game_streams.count { |s| s["action"] == "refresh" })
   end
 
   # BUG: the job has no state guard. GamesController#next_question re-enqueues it for the
