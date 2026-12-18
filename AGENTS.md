@@ -16,6 +16,8 @@ Solid Queue/Cable/Cache, Hotwire with importmap, minitest 6 + mocha, RuboCop tar
 - Install gems without rewriting the lockfile: `BUNDLE_FROZEN=true mise exec -- bundle install`
   (needed on a fresh Ruby install).
 - `bin/setup --skip-server` prepares the databases. SQLite files live in `storage/`.
+- Images need libvips (`brew install vips`; CI and the Dockerfile install it). Without it the app
+  still boots, but image analysis and variants fail, and so does `QuestionTest`.
 
 ## Checks (all must be green)
 
@@ -77,7 +79,9 @@ Invariants (keep them):
   the load is skipped by `db:migrate`. Check `db:migrate:status` when regenerating `schema.rb`.
 - `bin/rails app:update` overwrites app-specific config: never accept it wholesale.
   `active_storage:update` copies migrations the schema already has; delete those.
-- Keep mini_magick >= 5.1: Rails 8.1.4.1 refuses to boot with older versions.
+- image_processing 2.x has no backend dependencies; ruby-vips is explicit (`require: false`:
+  Active Storage loads it on first use). Every environment uses the default `:vips` processor;
+  mini_magick is not bundled (if it comes back, keep it >= 5.1 for Rails 8.1.4.1).
 - The production image is built with `BUNDLE_WITHOUT=development:test`: runtime code must not
   depend on gems from those groups.
 

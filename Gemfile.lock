@@ -140,9 +140,7 @@ GEM
       logger
     i18n (1.15.2)
       concurrent-ruby (~> 1.0)
-    image_processing (1.14.0)
-      mini_magick (>= 4.9.5, < 6)
-      ruby-vips (>= 2.0.17, < 3)
+    image_processing (2.3.1)
     importmap-rails (2.2.3)
       actionpack (>= 6.0.0)
       activesupport (>= 6.0.0)
@@ -184,8 +182,6 @@ GEM
     marcel (1.2.1)
     matrix (0.4.3)
     method_source (1.1.0)
-    mini_magick (5.4.1)
-      logger
     mini_mime (1.1.5)
     minitest (6.1.0)
       drb (~> 2.0)
@@ -442,7 +438,7 @@ DEPENDENCIES
   capybara
   debug
   dotenv-rails
-  image_processing (~> 1.2)
+  image_processing (~> 2.3)
   importmap-rails
   kamal
   mocha
@@ -455,6 +451,7 @@ DEPENDENCIES
   puma (>= 5.0)
   rails (~> 8.1.4)
   rubocop
+  ruby-vips
   selenium-webdriver
   solid_cable
   solid_cache
