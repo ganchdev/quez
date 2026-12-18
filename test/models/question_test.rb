@@ -49,6 +49,21 @@ class QuestionTest < ActiveSupport::TestCase
     assert @question.image.attached?
   end
 
+  # Exercises the real image backend (libvips via ruby-vips), so a missing backend fails here.
+  test "analyzes an attached image and processes the variant the views use" do
+    @question.save!
+    @question.image.attach(io: file_fixture("sample_image.png").open, filename: "sample_image.png",
+                           content_type: "image/png")
+    @question.image.analyze
+
+    assert_equal({ width: 800, height: 400 }, @question.image.metadata.symbolize_keys.slice(:width, :height))
+
+    variant_blob = @question.image.representation(resize_to_limit: [500, 500]).processed.image.blob
+    variant_blob.analyze
+
+    assert_equal({ width: 500, height: 250 }, variant_blob.metadata.symbolize_keys.slice(:width, :height))
+  end
+
   test "validates points within range" do
     question = Question.new(text: "Sample Question", quiz: quizzes(:one))
 

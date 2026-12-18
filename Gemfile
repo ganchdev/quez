@@ -5,7 +5,7 @@ git_source(:github) { |repo| "https://github.com/#{repo}.git" }
 
 gem "annotaterb"
 gem "dotenv-rails"
-gem "image_processing", "~> 1.2"
+gem "image_processing", "~> 2.3"
 gem "importmap-rails"
 gem "omniauth"
 gem "omniauth-github", "~> 2.0.0"
@@ -14,6 +14,9 @@ gem "omniauth-rails_csrf_protection"
 gem "propshaft"
 gem "puma", ">= 5.0"
 gem "rails", "~> 8.1.4"
+# image_processing 2.x has no backend dependencies. Active Storage uses libvips in every
+# environment and requires ruby-vips itself when it first processes an image.
+gem "ruby-vips", require: false
 gem "sqlite3", ">= 2.1"
 gem "stimulus-rails"
 gem "turbo-rails"
@@ -34,9 +37,6 @@ gem "bootsnap", require: false
 
 # Add HTTP asset caching/compression and X-Sendfile acceleration to Puma [https://github.com/basecamp/thruster/]
 gem "thruster", require: false
-
-# Use Active Storage variants [https://guides.rubyonrails.org/active_storage_overview.html#transforming-images]
-# gem "image_processing", "~> 1.2"
 
 group :development, :test do
   gem "brakeman", require: false
