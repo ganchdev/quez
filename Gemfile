@@ -13,7 +13,7 @@ gem "omniauth-google-oauth2"
 gem "omniauth-rails_csrf_protection"
 gem "propshaft"
 gem "puma", ">= 5.0"
-gem "rails", github: "rails/rails", branch: "main"
+gem "rails", "~> 8.1.4"
 gem "sqlite3", ">= 2.1"
 gem "stimulus-rails"
 gem "turbo-rails"
@@ -32,9 +32,6 @@ gem "solid_queue"
 # Reduces boot times through caching; required in config/boot.rb
 gem "bootsnap", require: false
 
-# Deploy this application anywhere as a Docker container [https://kamal-deploy.org]
-gem "kamal", require: false
-
 # Add HTTP asset caching/compression and X-Sendfile acceleration to Puma [https://github.com/basecamp/thruster/]
 gem "thruster", require: false
 
@@ -49,6 +46,9 @@ group :development, :test do
 end
 
 group :development do
+  # Deploy this application anywhere as a Docker container [https://kamal-deploy.org]
+  # Development-only so its SSH stack (net-ssh, openssl, ed25519, bcrypt_pbkdf) stays out of the image.
+  gem "kamal", require: false
   gem "web-console"
 end
 

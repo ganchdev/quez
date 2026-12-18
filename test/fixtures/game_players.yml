@@ -14,8 +14,9 @@
 #
 # Indexes
 #
-#  index_game_players_on_game_id  (game_id)
-#  index_game_players_on_user_id  (user_id)
+#  index_game_players_on_game_id              (game_id)
+#  index_game_players_on_game_id_and_user_id  (game_id,user_id) UNIQUE
+#  index_game_players_on_user_id              (user_id)
 #
 one:
   game: one

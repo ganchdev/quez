@@ -18,6 +18,9 @@
 class Quiz < ApplicationRecord
 
   belongs_to :user
+  # Checked before the questions are destroyed: a live game would lose its questions.
+  before_destroy :ensure_no_game_in_progress, prepend: true
+
   has_many :questions, dependent: :destroy
   has_many :games
 
@@ -33,11 +36,20 @@ class Quiz < ApplicationRecord
       self.playable_error = "Quiz is not playable because some questions have fewer than 2 answers."
       false
     elsif !questions.all? { |q| q.answers.exists?(correct: true) }
-      self.playable_error = "Quiz is not playable because some quiestions don't have correct answers"
+      self.playable_error = "Quiz is not playable because some questions don't have correct answers"
       false
     else
       true
     end
+  end
+
+  private
+
+  def ensure_no_game_in_progress
+    return unless games.in_progress.exists?
+
+    errors.add(:base, "Quiz has a game in progress. Quit the game before deleting the quiz.")
+    throw :abort
   end
 
 end

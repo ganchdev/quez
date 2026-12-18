@@ -41,14 +41,21 @@ class QuestionsController < ApplicationController
 
   # DELETE /quizzes/1/questions/1
   def destroy
-    @question.destroy!
-    redirect_to quiz_path(@quiz), notice: "Question was successfully destroyed.", status: :see_other
+    if @question.destroy
+      redirect_to quiz_path(@quiz), notice: "Question was successfully destroyed.", status: :see_other
+    else
+      redirect_to quiz_question_path(@quiz, @question), alert: @question.errors.full_messages.to_sentence,
+                                                        status: :see_other
+    end
   end
 
   # POST /quizzes/1/questions/1/position
   def position
-    @question.move_record!(@quiz, params.expect(:direction))
-    redirect_to request.referer
+    direction = params.expect(:direction)
+    return head(:unprocessable_entity) unless HasPosition::DIRECTIONS.include?(direction)
+
+    @question.move_record!(@quiz, direction)
+    redirect_back_or_to quiz_path(@quiz)
   end
 
   private

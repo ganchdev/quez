@@ -57,4 +57,15 @@ class AnswerTest < ActiveSupport::TestCase
     assert_includes extra_answer.errors[:base], "Cannot add more than #{MAX_ANSWERS} answers to a question"
   end
 
+  test "an answer on a question that already has MAX_ANSWERS answers can still be edited" do
+    question = questions(:one)
+    question.answers.delete_all
+    6.times { |i| question.answers.create!(text: "Answer #{i}") }
+
+    answer = question.answers.first
+    answer.text = "Edited"
+
+    assert answer.valid?, answer.errors.full_messages.to_sentence
+  end
+
 end

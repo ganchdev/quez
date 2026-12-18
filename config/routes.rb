@@ -13,7 +13,7 @@ Rails.application.routes.draw do
   scope controller: :auth do
     get "/auth", action: :new
     get "/auth/:provider/callback", action: :callback
-    match :logout, action: :destroy, via: [:delete, :get]
+    delete :logout, action: :destroy
   end
 
   resources :quizzes do
@@ -33,7 +33,7 @@ Rails.application.routes.draw do
       get :host, to: "games#show"
       delete :quit
       post :start
-      get :next_question
+      post :next_question
       get :load_scoreboard
       post :player_answer, to: "game_player_answers#create"
     end

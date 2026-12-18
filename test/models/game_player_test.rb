@@ -14,8 +14,9 @@
 #
 # Indexes
 #
-#  index_game_players_on_game_id  (game_id)
-#  index_game_players_on_user_id  (user_id)
+#  index_game_players_on_game_id              (game_id)
+#  index_game_players_on_game_id_and_user_id  (game_id,user_id) UNIQUE
+#  index_game_players_on_user_id              (user_id)
 #
 require "test_helper"
 
@@ -227,56 +228,49 @@ class GamePlayerTest < ActiveSupport::TestCase
   # calculate_streak_bonus
 
   test "calculate_streak_bonus returns 0 when streak is 1" do
-    @game_player.stub :streak_length, 1 do
-      result = @game_player.send(:calculate_streak_bonus, 50)
-      assert_equal 0, result
-    end
+    @game_player.stubs(:streak_length).returns(1)
+    result = @game_player.send(:calculate_streak_bonus, 50)
+    assert_equal 0, result
   end
 
   test "calculate_streak_bonus returns correct bonus when streak is > 1" do
-    @game_player.stub :streak_length, 4 do
-      result = @game_player.send(:calculate_streak_bonus, 40)
-      # 40 * 4 * 0.25 = 40
-      assert_equal 40, result
-    end
+    @game_player.stubs(:streak_length).returns(4)
+    result = @game_player.send(:calculate_streak_bonus, 40)
+    # 40 * 4 * 0.25 = 40
+    assert_equal 40, result
   end
 
   test "calculate_streak_bonus rounds correctly" do
-    @game_player.stub :streak_length, 3 do
-      result = @game_player.send(:calculate_streak_bonus, 25)
-      # 25 * 3 * 0.25 = 18.75 → 19
-      assert_equal 19, result
-    end
+    @game_player.stubs(:streak_length).returns(3)
+    result = @game_player.send(:calculate_streak_bonus, 25)
+    # 25 * 3 * 0.25 = 18.75 → 19
+    assert_equal 19, result
   end
 
   # streak_length
 
   test "streak_length returns 1 if no correct answers" do
-    @game_player.stub :player_answers, stub(order: stub(pluck: [false, false, true])) do
-      result = @game_player.send(:streak_length)
-      assert_equal 1, result
-    end
+    @game_player.stubs(:player_answers).returns(stub(order: stub(pluck: [false, false, true])))
+    result = @game_player.send(:streak_length)
+    assert_equal 1, result
   end
 
   test "streak_length returns correct streak count - 3" do
-    @game_player.stub :player_answers, stub(order: stub(pluck: [true, true, true, false, true])) do
-      result = @game_player.send(:streak_length)
-      assert_equal 3, result
-    end
+    @game_player.stubs(:player_answers).returns(stub(order: stub(pluck: [true, true, true, false, true])))
+    result = @game_player.send(:streak_length)
+    assert_equal 3, result
   end
 
   test "streak_length returns correct streak count - 2" do
-    @game_player.stub :player_answers, stub(order: stub(pluck: [true, true, false, true])) do
-      result = @game_player.send(:streak_length)
-      assert_equal 2, result
-    end
+    @game_player.stubs(:player_answers).returns(stub(order: stub(pluck: [true, true, false, true])))
+    result = @game_player.send(:streak_length)
+    assert_equal 2, result
   end
 
   test "streak_length minimum is 1 even if all are wrong" do
-    @game_player.stub :player_answers, stub(order: stub(pluck: [false, false, false])) do
-      result = @game_player.send(:streak_length)
-      assert_equal 1, result
-    end
+    @game_player.stubs(:player_answers).returns(stub(order: stub(pluck: [false, false, false])))
+    result = @game_player.send(:streak_length)
+    assert_equal 1, result
   end
 
 end
