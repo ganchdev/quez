@@ -13,7 +13,7 @@ Rails.application.routes.draw do
   scope controller: :auth do
     get "/auth", action: :new
     get "/auth/:provider/callback", action: :callback
-    match :logout, action: :destroy, via: [:delete, :get]
+    delete :logout, action: :destroy
   end
 
   resources :quizzes do

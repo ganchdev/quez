@@ -7,9 +7,7 @@
       <%= link_to 'Quizzes', quizzes_path, class: "contrast" %>
     </li>
     <li>
-      <%= link_to logout_path, method: :delete, class: "contrast", data: { turbo: false } do %>
-        Logout
-      <% end %>
+      <%= link_to "Logout", logout_path, class: "contrast", data: { turbo_method: :delete } %>
     </li>
   </ul>
 </nav>
