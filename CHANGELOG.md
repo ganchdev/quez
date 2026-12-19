@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.4.0](https://github.com/ganchdev/quez/compare/v1.3.0...v1.4.0) (2026-12-19)
+
+
+### Features
+
+* add Helm chart for k3s deployment ([#124](https://github.com/ganchdev/quez/issues/124)) ([8bbdc56](https://github.com/ganchdev/quez/commit/8bbdc5665689d3f121ae78729225dd9f31d80ef8))
+
 ## [1.3.0](https://github.com/ganchdev/quez/compare/v1.2.0...v1.3.0) (2026-12-18)
 
 
