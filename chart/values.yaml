@@ -1,0 +1,159 @@
+# Default values for the quez chart.
+#
+# Every key is tagged with who owns it:
+#   [chart]  = a fact about Quez itself. Lives here, rarely overridden.
+#   [node01] = a fact about the cluster it runs on. The default below is a
+#              sensible placeholder; the real value is set by the Flux
+#              HelmRelease values in the node01 repo.
+# See CHART.md for the full explanation.
+
+# ---------------------------------------------------------------------------
+# Container image
+# ---------------------------------------------------------------------------
+image:
+  # [chart] Where CI pushes Quez images (.github/workflows/ci.yml, publish_image).
+  repository: ghcr.io/ganchdev/quez
+  # [node01] Image tag to run. Empty = use .Chart.AppVersion from Chart.yaml.
+  # Always an immutable version like "1.3.0", never "stable".
+  tag: ""
+  # [chart] Only pull when the tag isn't on the node yet. Safe because tags are immutable.
+  pullPolicy: IfNotPresent
+
+# ---------------------------------------------------------------------------
+# Long-running processes: one Deployment per entry
+# ---------------------------------------------------------------------------
+# Only `web`: Solid Queue runs inside Puma (SOLID_QUEUE_IN_PUMA, see env).
+# PlayGameQuestionJob drives every live question, so jobs MUST run; inside
+# Puma they share the pod and the SQLite volume with the web server.
+#
+# `command` is rendered into the container's `args` (keeps the image's
+# ENTRYPOINT, bin/docker-entrypoint, for jemalloc). The entrypoint only runs
+# db:prepare for `./bin/rails server`; here migrations are the migrate Job's job.
+processes:
+  # [chart] Puma web server + the Solid Queue supervisor as a Puma plugin.
+  # Puma directly, not the image's default `./bin/thrust ./bin/rails server`:
+  # Traefik already terminates TLS and compresses, and Thruster's port 80
+  # would need root (the image runs as uid 1000).
+  web:
+    command: ["bundle", "exec", "puma", "-C", "config/puma.rb"]
+    # Keep at 1 (or 0 during a cutover). Each web pod runs its own Solid
+    # Queue supervisor and all pods share the same SQLite files.
+    replicas: 1
+    # Recreate, not RollingUpdate: never two pods (two Puma + Solid Queue
+    # stacks) on the same SQLite files at once. Costs a few seconds of
+    # downtime per deploy.
+    strategy: Recreate
+    # Puma listens on $PORT, default 3000 (config/puma.rb).
+    port: 3000
+    # Puma (5 threads) + Solid Queue supervisor, dispatcher and one worker.
+    # First guesses: tune with `kubectl top pods -n quez`.
+    resources:
+      requests: { cpu: 100m, memory: 384Mi }
+      limits: { memory: 768Mi }
+    # GET /up (Rails::HealthController): 200 once booted, no DB access.
+    # assume_ssl = true, so the plain-HTTP probe isn't redirected by force_ssl.
+    probes:
+      startupProbe:
+        httpGet: { path: /up, port: http }
+        periodSeconds: 5
+        failureThreshold: 30
+      readinessProbe:
+        httpGet: { path: /up, port: http }
+        periodSeconds: 10
+        timeoutSeconds: 3
+        failureThreshold: 3
+      livenessProbe:
+        httpGet: { path: /up, port: http }
+        periodSeconds: 20
+        timeoutSeconds: 5
+        failureThreshold: 3
+
+# ---------------------------------------------------------------------------
+# Database migrations (Helm hook Job, runs before every install and upgrade)
+# ---------------------------------------------------------------------------
+migrate:
+  # [chart] Run the migration Job at all.
+  enabled: true
+  # [chart] Creates any missing database (primary, cache, queue, cable),
+  # loads its schema and runs pending migrations. db/seeds.rb skips
+  # production, so a fresh volume starts empty.
+  command: ["./bin/rails", "db:prepare"]
+  # [chart] Give up on a failing migration after this many retries.
+  backoffLimit: 1
+  # [chart]
+  resources:
+    requests: { cpu: 100m, memory: 256Mi }
+    limits: { memory: 512Mi }
+
+# ---------------------------------------------------------------------------
+# Environment
+# ---------------------------------------------------------------------------
+# [chart] Non-secret env vars shared by every process and the migrate Job.
+# APP_HOST is NOT listed: the chart builds it from ingress.host
+# (https://<host>, what OmniAuth.config.full_host expects).
+env:
+  RAILS_ENV: production
+  RAILS_LOG_LEVEL: info
+  # Run the Solid Queue supervisor inside Puma (config/puma.rb checks only
+  # that it is set). Remove it if a separate worker process is ever added.
+  SOLID_QUEUE_IN_PUMA: "true"
+  # --- Concurrency knobs (override in node01 values under `env:` if needed) ---
+  # RAILS_MAX_THREADS: Puma threads per web process AND the Active Record
+  # pool size of EVERY process (config/database.yml: pool = RAILS_MAX_THREADS).
+  # Rule: pool >= threads + 2 for a Solid Queue worker (its 3 threads from
+  # config/queue.yml + 2 for heartbeat/polling), so it must stay >= 5.
+  # Lowering it below 5 starves the job worker of DB connections.
+  RAILS_MAX_THREADS: "5"
+  # JOB_CONCURRENCY: Solid Queue worker PROCESSES (config/queue.yml), each
+  # with 3 threads. Every live question holds one job thread for its whole
+  # duration (PlayGameQuestionJob sleeps through the countdown), so
+  # 1 => at most 3 questions playing at the same moment, 2 => 6, ...
+  # Each extra process adds ~100-150Mi: raise processes.web.resources too.
+  JOB_CONCURRENCY: "1"
+
+# [node01] Name of an existing Secret in the quez namespace, loaded with
+# envFrom. The chart never creates it and never contains secret values.
+# Expected keys: SECRET_KEY_BASE, GITHUB_KEY, GITHUB_SECRET,
+# GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET. Create it before the first install.
+existingSecret: quez-secrets
+
+# ---------------------------------------------------------------------------
+# Storage: one volume for all SQLite databases + Active Storage uploads
+# ---------------------------------------------------------------------------
+persistence:
+  # [chart] Where Rails expects storage/ (config/database.yml, config/storage.yml).
+  mountPath: /rails/storage
+  # [node01] Volume size. local-path does not enforce it, but keep it honest.
+  size: 5Gi
+  # [node01] StorageClass. "" = the cluster default (local-path on node01).
+  storageClass: ""
+  # [chart] Single node, single pod: ReadWriteOnce is enough.
+  accessMode: ReadWriteOnce
+
+# ---------------------------------------------------------------------------
+# Pod security
+# ---------------------------------------------------------------------------
+# [chart] The image runs as user/group 1000 (`rails`, see Dockerfile).
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 1000
+  runAsGroup: 1000
+  fsGroup: 1000
+
+# ---------------------------------------------------------------------------
+# Ingress (web only)
+# ---------------------------------------------------------------------------
+# Turbo Streams run over Action Cable (websockets on /cable). Traefik proxies
+# websocket upgrades out of the box: no annotation needed.
+ingress:
+  # [chart]
+  enabled: true
+  # [chart] k3s ships Traefik as its ingress controller.
+  className: traefik
+  # [node01] Public hostname. Also used to build APP_HOST (https://<host>).
+  # Deliberately empty (this repo is public); rendering fails if unset.
+  host: ""
+  # [node01] cert-manager ClusterIssuer: letsencrypt-prod or letsencrypt-staging.
+  clusterIssuer: letsencrypt-prod
+  # [chart] Secret cert-manager writes the certificate into. Empty = "<fullname>-tls".
+  tlsSecretName: ""
