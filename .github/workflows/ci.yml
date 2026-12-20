@@ -61,6 +61,10 @@ jobs:
         env:
           RAILS_ENV: test
         run: bin/rails db:test:prepare test
+      - name: Run system tests
+        env:
+          RAILS_ENV: test
+        run: bin/rails db:test:prepare test:system
 
   release_please:
     name: Release Please
