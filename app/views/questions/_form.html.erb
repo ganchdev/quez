@@ -5,8 +5,12 @@
     <%= form.label :text %>
     <%= form.textarea :text, required: true %>
 
-    <%= form.label :points %>
-    <%= form.number_field :points, min: 1, max: 10 %>
+    <%= form.label :points, "Points weight (1–10)" %>
+    <%= form.number_field :points, min: 1, max: 10, aria: { describedby: "points-help" } %>
+    <small id="points-help">
+      A correct answer is worth up to <%= number_with_delimiter(Question::MAX_POINTS_PER_WEIGHT) %> points per weight
+      (weight 2 = up to <%= number_with_delimiter(2 * Question::MAX_POINTS_PER_WEIGHT) %> points), less the slower it comes.
+    </small>
 
     <%= form.label :duration %>
     <%= form.number_field :duration, min: 10, max: 100 %>

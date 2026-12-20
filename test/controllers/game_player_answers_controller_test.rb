@@ -71,6 +71,26 @@ class GamePlayerAnswersControllerTest < ActionDispatch::IntegrationTest
       assert_equal 3, player_answer.time_taken
     end
 
+    test "times the answer from the request's arrival, in milliseconds" do
+      freeze_time
+      start_answering(@game_question, started_at: Time.current - 5.25)
+
+      submit(right_answer(@game_question))
+
+      assert_response :success
+      assert_equal 5250, @player.find_answer_for(@game_question).time_taken_ms
+    end
+
+    test "rejects an answer that arrives after the question's duration" do
+      start_answering(@game_question, started_at: (@game_question.question.duration + 1).seconds.ago)
+
+      submit(right_answer(@game_question))
+
+      assert_response :unprocessable_entity
+      assert_equal [GameQuestion::DEADLINE_ERROR], response.parsed_body["error"]
+      assert_nil @player.find_answer_for(@game_question)
+    end
+
     test "submitting again changes the existing answer instead of adding one" do
       start_answering(@game_question)
       submit(right_answer(@game_question))

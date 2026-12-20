@@ -11,7 +11,7 @@
 <div class="page-middle">
   <h1><%= @question.text %></h1>
   <div>
-    <small><%= @question.points %> points, </small>
+    <small>Weight <%= @question.points %> (up to <%= number_with_delimiter(@question.max_points) %> points), </small>
     <small><%= @question.duration %> seconds</small>
   </div>
   <div class="page-middle-image">

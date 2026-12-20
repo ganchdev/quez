@@ -2,6 +2,8 @@
 
 class GamePlayerAnswersController < ApplicationController
 
+  # The receipt time is taken first, so lookups and lock waits don't count against the player.
+  prepend_before_action { @received_at = Time.current }
   before_action :set_game
   before_action :set_game_question
   before_action :set_answer
@@ -9,7 +11,7 @@ class GamePlayerAnswersController < ApplicationController
 
   # POST /games/:id/player_answer
   def create
-    player_answer = @game_question.record_answer(@game_player, @answer)
+    player_answer = @game_question.record_answer(@game_player, @answer, at: @received_at)
 
     if player_answer.errors.empty?
       render json: { message: "Answer submitted successfully" }, status: :ok

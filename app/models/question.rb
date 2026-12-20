@@ -51,6 +51,14 @@ class Question < ApplicationRecord
 
   validate :image_size
 
+  # Scoring v2: a correct answer is worth up to 1000 points per unit of weight (+points+).
+  MAX_POINTS_PER_WEIGHT = 1000
+
+  # @return [Integer] the most a correct answer can score in a v2 game
+  def max_points
+    MAX_POINTS_PER_WEIGHT * points.to_i
+  end
+
   private
 
   def ensure_no_game_in_progress

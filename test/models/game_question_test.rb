@@ -146,8 +146,8 @@ class GameQuestionTest < ActiveSupport::TestCase
     game_question.advance_phase!(from: :answering)
   end
 
-  test "completing a question scores question points plus speed bonus and resets streaks" do
-    game = build_game(points: 4)
+  test "legacy: completing a question scores question points plus speed bonus and resets streaks" do
+    game = build_game(points: 4, scoring_version: :legacy)
     first = game.game_questions.order(:id).first
 
     answer_and_complete(game, first, users(:two) => [right_answer(first), 5], users(:three) => [wrong_answer(first), 1])
@@ -160,8 +160,8 @@ class GameQuestionTest < ActiveSupport::TestCase
     assert_equal 0, three.current_streak
   end
 
-  test "consecutive correct answers earn a streak bonus" do
-    game = build_game(points: 4, players: [users(:two)])
+  test "legacy: consecutive correct answers earn a streak bonus" do
+    game = build_game(points: 4, players: [users(:two)], scoring_version: :legacy)
     first, second = game.game_questions.order(:id).to_a
 
     answer_and_complete(game, first, users(:two) => [right_answer(first), 20])
@@ -174,8 +174,8 @@ class GameQuestionTest < ActiveSupport::TestCase
     assert_equal 2, player.current_streak
   end
 
-  test "a missed question breaks the streak" do
-    game = build_game(points: 4, players: [users(:two), users(:three)])
+  test "legacy: a missed question breaks the streak" do
+    game = build_game(points: 4, players: [users(:two), users(:three)], scoring_version: :legacy)
     first, second = game.game_questions.order(:id).to_a
 
     answer_and_complete(game, first, users(:two) => [right_answer(first), 20])

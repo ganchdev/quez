@@ -16,10 +16,11 @@ module GameFlowHelper
     quiz
   end
 
-  # Creates a game for a new quiz and joins +players+ (users) to it.
+  # Creates a game for a new quiz and joins +players+ (users) to it. New games score with v2;
+  # pass scoring_version: :legacy for a game created before v2 was deployed.
   # Returns the game.
-  def build_game(host: users(:one), players: [users(:two), users(:three)], **quiz_options)
-    game = build_quiz(host: host, **quiz_options).games.create!(host: host)
+  def build_game(host: users(:one), players: [users(:two), users(:three)], scoring_version: :v2, **quiz_options)
+    game = build_quiz(host: host, **quiz_options).games.create!(host: host, scoring_version: scoring_version)
     players.each { |user| game.game_players.create!(user: user) }
     game
   end

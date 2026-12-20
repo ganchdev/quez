@@ -7,6 +7,7 @@
 #  id                  :integer          not null, primary key
 #  ended_at            :datetime
 #  key                 :string           not null
+#  scoring_version     :integer          default(1), not null
 #  created_at          :datetime         not null
 #  updated_at          :datetime         not null
 #  current_question_id :integer
@@ -21,6 +22,10 @@
 #  index_games_on_quiz_id              (quiz_id)
 #
 class Game < ApplicationRecord
+
+  # How correct answers are scored. Existing rows default to legacy (column default 1); games
+  # created from now on use v2. A game keeps its version, so it is scored one way throughout.
+  enum :scoring_version, { legacy: 1, v2: 2 }, prefix: :scoring, default: :v2, validate: true
 
   belongs_to :quiz
   belongs_to :host, class_name: "User"
