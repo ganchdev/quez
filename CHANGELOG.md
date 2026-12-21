@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.5.0](https://github.com/ganchdev/quez/compare/v1.4.0...v1.5.0) (2026-12-21)
+
+
+### Features
+
+* time-weighted scoring v2 for new games ([#126](https://github.com/ganchdev/quez/issues/126)) ([c42a6aa](https://github.com/ganchdev/quez/commit/c42a6aaef0dd33be136f6ad9de21dccac6762293))
+
 ## [1.4.0](https://github.com/ganchdev/quez/compare/v1.3.0...v1.4.0) (2026-12-19)
 
 
