@@ -28,13 +28,14 @@ class PlayGameQuestionJobTest < ActiveJob::TestCase
 
   test "scores answers given before the question completes and records a no-answer for the rest" do
     @player_two.player_answers.create!(
-      game_question: @game_question, answer: right_answer(@game_question), correct: true, time_taken: 1
+      game_question: @game_question, answer: right_answer(@game_question), correct: true,
+      time_taken: 1, time_taken_ms: 1000
     )
 
     PlayGameQuestionJob.perform_now(@game_question)
 
-    # 3 question points + 3 speed bonus (answered within 2s), no streak bonus on the first answer
-    assert_equal 6, @player_two.reload.points
+    # v2: weight 3 => up to 3000; 1 s of 20 s => 3000 * (1 - 0.5 * 1 / 20) = 2925
+    assert_equal 2925, @player_two.reload.points
     assert_equal 1, @player_two.current_streak
     assert_equal 0, @player_three.reload.points
     assert_equal 0, @player_three.current_streak

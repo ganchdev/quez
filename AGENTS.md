@@ -35,11 +35,13 @@ Players join via `/:key` (host-only page: `/games/:id/host`). The host `POST`s `
 `next_question`; each question is played by `PlayGameQuestionJob` (reading 5 s → answering
 `duration` s → completed), broadcasting Turbo refreshes and a per-second timer.
 Answers go through `GameQuestion#record_answer`; scoring runs when the question completes.
+Scoring rules (v2 time-weighted vs legacy): `docs/SCORING.md`.
 
 Invariants (keep them):
 - Phase changes only via `GameQuestion#advance_phase!` and `Game#next_question!`: both are
   compare-and-set updates, so duplicate jobs or double clicks can't replay or skip a question.
 - Scoring happens once, inside the `answering → completed` transition.
+- Scoring branches on `games.scoring_version`; a game never switches versions (no backfill).
 - One `GamePlayer` per (game, user) and one `PlayerAnswer` per (player, question): unique
   indexes and validations. `NO_ANSWER_ID = -1` marks "did not answer".
 - Quiz/question/answer controllers scope everything to `current_user`; game host actions use

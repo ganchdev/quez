@@ -7,6 +7,7 @@
 #  id                  :integer          not null, primary key
 #  ended_at            :datetime
 #  key                 :string           not null
+#  scoring_version     :integer          default(1), not null
 #  created_at          :datetime         not null
 #  updated_at          :datetime         not null
 #  current_question_id :integer

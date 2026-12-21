@@ -28,6 +28,10 @@ class GameQuestion < ApplicationRecord
   # Phase order a question is played in; each step is taken once, by PlayGameQuestionJob.
   PHASE_TRANSITIONS = { idle: :reading, reading: :answering, answering: :completed }.freeze
 
+  # Scoring v2 (see #time_weighted_points).
+  FULL_POINTS_WITHIN_MS = 500
+  DEADLINE_ERROR = "The time to answer this question is up"
+
   def all_answered?
     player_answers.count == game.game_players.count
   end
@@ -60,10 +64,13 @@ class GameQuestion < ApplicationRecord
   end
 
   # Records or changes +game_player+'s answer. Accepted only while this is the game's current
-  # question, it is being answered and the game has not ended. The checks run on fresh data
-  # inside a transaction that locks this row (FOR UPDATE on Postgres; SQLite serializes write
-  # transactions), so an answer cannot slip in after advance_phase! completed and scored it.
+  # question, it is being answered and the game has not ended; in a v2 game also only if it was
+  # received within the answering window (see #answer_deadline_error). The checks run on fresh
+  # data inside a transaction that locks this row (FOR UPDATE on Postgres; SQLite serializes
+  # write transactions), so an answer cannot slip in after advance_phase! completed and scored
+  # it. A rejected change leaves the previously accepted answer as it was.
   #
+  # @param [Time] at when the answer was received (the request's entry time)
   # @return [PlayerAnswer] with errors if the answer was rejected
   def record_answer(game_player, answer, at: Time.current)
     attempts = 0
@@ -72,12 +79,13 @@ class GameQuestion < ApplicationRecord
       transaction(requires_new: true) do
         lock!
         player_answer = player_answers.find_or_initialize_by(game_player: game_player)
-        if open_for_answers?
-          player_answer.update(answer: answer, correct: answer.correct,
-                               time_taken: started_at && (at - started_at).round)
+        error = answer_rejection_error(at)
+        if error
+          player_answer.errors.add(:base, error)
         else
-          message = completed? ? PlayerAnswer::COMPLETED_ERROR : "This question is not open for answers"
-          player_answer.errors.add(:base, message)
+          elapsed = elapsed_since_start(at)
+          player_answer.update(answer: answer, correct: answer.correct,
+                               time_taken: elapsed&.round, time_taken_ms: elapsed && (elapsed * 1000).floor)
         end
         player_answer
       end
@@ -88,10 +96,45 @@ class GameQuestion < ApplicationRecord
     end
   end
 
+  # Scoring v2 for a correct answer: the question's weight (points, 1-10) x 1000 if answered
+  # within half a second, otherwise falling linearly to half of that at the deadline.
+  #
+  # @param [Integer] elapsed_ms milliseconds since the answering phase started
+  # @return [Integer]
+  def time_weighted_points(elapsed_ms)
+    max = question.max_points
+    return max if elapsed_ms < FULL_POINTS_WITHIN_MS
+
+    (max * (1 - (Rational(elapsed_ms, 1000) / (2 * question.duration)))).round
+  end
+
   private
 
   def open_for_answers?
     answering? && game.current_question_id == id && !game.ended?
+  end
+
+  # @return [String, nil] why an answer received +at+ is rejected, nil if it is accepted
+  def answer_rejection_error(at)
+    return PlayerAnswer::COMPLETED_ERROR if completed?
+    return "This question is not open for answers" unless open_for_answers?
+    return unless game.scoring_v2?
+
+    answer_deadline_error(at)
+  end
+
+  # v2 games accept an answer only if it was received inside [started_at, started_at + duration],
+  # even if the completing job runs late and the question is still answering.
+  def answer_deadline_error(at)
+    elapsed = elapsed_since_start(at)
+    return "This question is not open for answers" if elapsed.nil? || elapsed.negative?
+
+    DEADLINE_ERROR if elapsed > question.duration
+  end
+
+  # Exact (Rational) seconds from the start of the answering phase to +at+; nil before it started.
+  def elapsed_since_start(at)
+    started_at && (at.to_r - started_at.to_r)
   end
 
   def reward_players
@@ -102,12 +145,19 @@ class GameQuestion < ApplicationRecord
         player.player_answers.create!(game_question: self, answer_id: PlayerAnswer::NO_ANSWER_ID, correct: false)
       end
 
-      if current_question_answer&.correct
-        player.award_points!(question.points, current_question_answer.time_taken)
-      else
+      if !current_question_answer&.correct
         player.update!(current_streak: 0)
+      elsif game.scoring_v2?
+        player.add_points!(time_weighted_points(elapsed_ms(current_question_answer)))
+      else
+        player.award_points!(question.points, current_question_answer.time_taken)
       end
     end
+  end
+
+  # Answers recorded before time_taken_ms existed only have whole seconds.
+  def elapsed_ms(player_answer)
+    player_answer.time_taken_ms || (player_answer.time_taken.to_i * 1000)
   end
 
 end

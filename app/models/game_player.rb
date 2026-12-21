@@ -55,6 +55,14 @@ class GamePlayer < ApplicationRecord
     end
   end
 
+  # Scoring v2: adds +points+ (already time-weighted, no bonuses) and extends the streak by one.
+  # Both are incremented in SQL, so a stale copy cannot overwrite a newer total.
+  #
+  # @param [Integer] points
+  def add_points!(points)
+    self.class.update_counters(id, points: points, current_streak: 1)
+  end
+
   private
 
   # Calculates the bonus points a player earns for answering quickly.
